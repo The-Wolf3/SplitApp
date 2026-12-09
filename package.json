@@ -1,0 +1,11 @@
+{
+  "name": "splitapp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared-expense tracker for trips and groups of friends. Static frontend, swappable backend.",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "serve": "python3 -m http.server 8080"
+  }
+}
