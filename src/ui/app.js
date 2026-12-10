@@ -15,6 +15,14 @@ const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'MXN', 'AUD', 'JPY', 'CHF'];
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD in local time
 
 const S = { api: null, user: null, groups: [], subs: [], groupEntries: {} };
+
+// Date for a new entry: the last date typed in this group (so a batch of receipts keeps
+// its date), else the group's own date if one is set, else today.
+const LAST_DATE_KEY = 'splitapp:lastDate';
+const lastDates = () => { try { return JSON.parse(sessionStorage.getItem(LAST_DATE_KEY)) || {}; } catch { return {}; } };
+const rememberDate = (gid, d) => { const all = lastDates(); all[gid] = d; try { sessionStorage.setItem(LAST_DATE_KEY, JSON.stringify(all)); } catch { /* private mode */ } };
+const defaultDate = (group) => lastDates()[group.id] || group.date || today();
+const longDate = (d) => new Date(d + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 const main = () => document.getElementById('main');
 const clearSubs = () => { S.subs.forEach((u) => u && u()); S.subs = []; };
 
@@ -177,6 +185,7 @@ function openNewGroup() {
   modal('New group', (close) => {
     const name = h('input', { type: 'text', placeholder: 'e.g. Tahoe ski trip', required: true, maxLength: 80 });
     const currency = h('select', {}, CURRENCIES.map((c) => h('option', { value: c }, c)));
+    const gdate = h('input', { type: 'date' });
     const myName = h('input', { type: 'text', value: S.api.kind === 'local' ? '' : S.user.name || '', placeholder: 'Your name', required: true });
     const others = h('div.stack');
     const addRow = () => others.append(h('div.row', {}, h('input.grow', { type: 'text', placeholder: 'Friend’s name', 'data-friend': '1' }),
@@ -186,10 +195,11 @@ function openNewGroup() {
       e.preventDefault();
       const members = [{ name: myName.value.trim(), uid: S.user.uid, email: S.user.email || '' },
         ...[...others.querySelectorAll('[data-friend]')].map((i) => i.value.trim()).filter(Boolean).map((n) => ({ name: n }))];
-      const id = await S.api.createGroup({ name: name.value.trim(), currency: currency.value, members });
+      const id = await S.api.createGroup({ name: name.value.trim(), currency: currency.value, date: gdate.value || '', members });
       close(); go(`#/g/${id}`);
     } },
-      field('Group name', name), field('Currency', currency), field('Your name in this group', myName),
+      field('Group name', name), h('div.grid2', {}, field('Currency', currency), field('Date (optional)', gdate, 'New expenses default to it.')),
+      field('Your name in this group', myName),
       h('div.label', {}, 'Who else is in it?'),
       others,
       h('button.link', { type: 'button', onclick: addRow }, '+ add another person'),
@@ -253,7 +263,8 @@ function renderGroup(root, gid, tab) {
     const tabs = [['expenses', 'Expenses'], ['balances', 'Balances'], ['people', 'People & settings']];
     body.replaceChildren(
       h('div.page-head', {},
-        h('div', {}, h('a.back', { href: '#/' }, '‹ Groups'), h('h1', {}, group.name), myHeadline(ctx)),
+        h('div', {}, h('a.back', { href: '#/' }, '‹ Groups'), h('h1', {}, group.name),
+          group.date && h('p.muted.small', {}, `📅 ${longDate(group.date)}`), myHeadline(ctx)),
         h('div.row', {},
           h('button.btn.ghost', { type: 'button', onclick: () => openPayment(ctx) }, 'Settle up'),
           h('button.btn.primary', { type: 'button', onclick: () => openExpense(ctx) }, '+ Add expense'))),
@@ -317,7 +328,7 @@ function renderExpenses(ctx) {
     }
     out.append(h('button.entry', { type: 'button', onclick: () => openExpense(ctx, e) }, dateBox,
       h('div.icon', {}, catIcon(e.category)),
-      h('div.grow', {}, h('div.title', {}, e.description), h('div.sub', {}, paidLine)),
+      h('div.grow', {}, h('div.title', {}, e.description), e.notes && h('div.note', { title: e.notes }, e.notes), h('div.sub', {}, paidLine)),
       h('div.right', {}, mine)));
   }
   return out;
@@ -446,6 +457,7 @@ function renderPeople(ctx) {
 
   const name = h('input', { type: 'text', value: group.name, maxLength: 80 });
   const currency = h('select', {}, CURRENCIES.map((c) => h('option', { value: c, selected: c === group.currency }, c)));
+  const gdate = h('input', { type: 'date', value: group.date || '' });
   return h('div.stack', {},
     h('section.card', {}, h('div.row.spread', {}, h('h2', {}, 'People'), h('button.btn.small.primary', { type: 'button', onclick: () => openMember(ctx, null) }, '+ Add person')),
       h('p.muted.small', {}, 'Add an email to send someone their total, and a phone number or Venmo username so others can pay them in one tap.'),
@@ -457,7 +469,9 @@ function renderPeople(ctx) {
         h('a.btn.small.ghost', { href: mailtoUrl(group.members.map((m) => !m.uid && m.email).filter(Boolean), `Join “${group.name}” on SplitApp`, `Join our group to track shared expenses:\n${inviteLink}\n\nInvite code: ${group.inviteCode}`) }, 'Email invite'))),
     h('section.card.stack', {}, h('h2', {}, 'Group settings'),
       field('Name', name), field('Currency', currency),
-      h('div.actions', {}, h('button.btn.primary', { type: 'button', onclick: async () => { await S.api.updateGroup(group.id, { name: name.value.trim() || group.name, currency: currency.value }); toast('Saved'); } }, 'Save'))),
+      field('Group date (optional)', h('div.row', {}, gdate, h('button.btn.small.ghost', { type: 'button', onclick: () => { gdate.value = ''; } }, 'Clear')),
+        'When set, new expenses and payments start on this date. Handy for a one-day trip or event.'),
+      h('div.actions', {}, h('button.btn.primary', { type: 'button', onclick: async () => { await S.api.updateGroup(group.id, { name: name.value.trim() || group.name, currency: currency.value, date: gdate.value || '' }); toast('Saved'); } }, 'Save'))),
     h('section.card.stack.danger-zone', {}, h('h2', {}, 'Danger zone'),
       h('p.muted.small', {}, Object.values(net).some((v) => v) ? `Heads up: balances aren’t settled (${money(Object.values(net).filter((v) => v > 0).reduce((a, b) => a + b, 0))} outstanding).` : 'All balances are settled.'),
       h('button.btn.danger', { type: 'button', onclick: async () => {
@@ -498,9 +512,9 @@ function openExpense(ctx, existing = null) {
     const err = h('p.error');
     const desc = h('input', { type: 'text', placeholder: 'What was it? e.g. Groceries', required: true, maxLength: 120, value: existing?.description || '' });
     const amount = h('input', { type: 'text', inputMode: 'decimal', placeholder: '0.00', required: true, value: existing ? toInput(existing.amount) : '' });
-    const date = h('input', { type: 'date', value: existing?.date || today(), required: true });
+    const date = h('input', { type: 'date', value: existing?.date || defaultDate(group), required: true });
     const category = h('select', {}, Object.entries(CATEGORIES).map(([k, l]) => h('option', { value: k, selected: k === (existing?.category || 'general') }, l)));
-    const notes = h('textarea', { rows: 2, placeholder: 'Notes (optional)', value: existing?.notes || '' });
+    const notes = h('textarea', { rows: 2, placeholder: 'Comment (optional), e.g. who ordered what', value: existing?.notes || '', maxLength: 500 });
 
     // Paid by: one person, or several with amounts.
     const payerIds = existing ? Object.keys(existing.paidBy) : [me?.id || members[0].id];
@@ -611,19 +625,20 @@ function openExpense(ctx, existing = null) {
         const paidBy = validatePaidBy(total, readPaidBy(total));
         const data = { kind: 'expense', description: desc.value.trim(), amount: total, date: date.value, category: category.value, paidBy, split, notes: notes.value.trim() };
         if (existing) await S.api.updateEntry(group.id, existing.id, data);
-        else await S.api.addEntry(group.id, data);
+        else { await S.api.addEntry(group.id, data); rememberDate(group.id, data.date); }
         close();
         toast(existing ? 'Expense updated' : 'Expense added');
       } catch (ex) { err.textContent = ex.message; }
     };
     return h('form.modal-body.stack', { onsubmit: onSave },
       field('Description', desc),
+      field('Comment', notes),
       h('div.grid2', {}, field(`Amount (${group.currency})`, amount), field('Date', date)),
       h('div.grid2', {}, field('Paid by', payer), field('Category', category)),
       payMulti,
       h('div.label', {}, 'Split'),
       typeBtns, splitBox, status,
-      notes, err,
+      err,
       h('div.actions', {},
         existing && h('button.btn.danger.ghost', { type: 'button', onclick: async () => {
           if (!(await confirmDialog(`Delete “${existing.description}”?`))) return;
@@ -646,7 +661,7 @@ function openPayment(ctx, existing = null, suggestion = null) {
     const from = h('select', {}, opts(fromId));
     const to = h('select', {}, opts(toId));
     const amount = h('input', { type: 'text', inputMode: 'decimal', required: true, value: existing ? toInput(existing.amount) : sug ? toInput(sug.amount) : '' });
-    const date = h('input', { type: 'date', value: existing?.date || today() });
+    const date = h('input', { type: 'date', value: existing?.date || defaultDate(group) });
     const note = h('input', { type: 'text', placeholder: 'Note (optional)', value: existing?.description && existing.description !== 'Payment' ? existing.description : '' });
     return h('form.modal-body.stack', { onsubmit: async (e) => {
       e.preventDefault();
@@ -656,7 +671,8 @@ function openPayment(ctx, existing = null, suggestion = null) {
       if (from.value === to.value) return (err.textContent = 'Pick two different people.');
       const p = makePayment({ from: from.value, to: to.value, amount: c, date: date.value, note: note.value.trim() });
       try {
-        if (existing) await S.api.updateEntry(group.id, existing.id, p); else await S.api.addEntry(group.id, p);
+        if (existing) await S.api.updateEntry(group.id, existing.id, p);
+        else { await S.api.addEntry(group.id, p); rememberDate(group.id, p.date); }
         close(); toast(`Recorded ${money(c)} payment`);
       } catch (ex) { err.textContent = ex.message; }
     } },
