@@ -24,6 +24,7 @@ export function zelleTarget({ phone, email }) {
 }
 
 export function mailtoUrl(to, subject, body) {
-  const list = (Array.isArray(to) ? to : [to]).filter(Boolean).join(',');
-  return `mailto:${encodeURIComponent(list).replace(/%2C/g, ',').replace(/%40/g, '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  // Semicolons, not commas: Outlook rejects comma-separated recipients; Gmail/Apple Mail accept both.
+  const list = (Array.isArray(to) ? to : [to]).filter(Boolean).map((a) => encodeURIComponent(a).replace(/%40/g, '@')).join(';');
+  return `mailto:${list}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
