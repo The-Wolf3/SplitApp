@@ -66,12 +66,12 @@ export async function createFirebaseBackend(config) {
     watchGroup(id, cb) {
       return onSnapshot(gRef(id), (d) => cb(d.exists() ? { ...d.data(), id: d.id } : null), (e) => { logErr(e); cb(null); });
     },
-    async createGroup({ name, currency = 'USD', members = [], simplify = true }) {
+    async createGroup({ name, currency = 'USD', date = '', members = [], simplify = true }) {
       const u = need();
       const id = newId();
       const t = nowIso();
       const g = {
-        name, currency, simplify,
+        name, currency, date, simplify,
         members: members.map((m) => ({ id: m.id || newId(8), name: m.name, uid: m.uid || null, email: m.email || '', phone: m.phone || '', venmo: m.venmo || '' })),
         memberUids: [u.uid], inviteCode: newInviteCode(), createdBy: u.uid, createdAt: t, updatedAt: t,
       };

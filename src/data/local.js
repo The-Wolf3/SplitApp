@@ -27,11 +27,11 @@ export function createLocalBackend(storage = globalThis.localStorage) {
 
     watchGroups: (cb) => watch(() => cb(clone(groupsList()))),
     watchGroup: (id, cb) => watch(() => cb(clone(db.groups[id] || null))),
-    async createGroup({ name, currency = 'USD', members = [], simplify = true }) {
+    async createGroup({ name, currency = 'USD', date = '', members = [], simplify = true }) {
       const id = newId();
       const t = nowIso();
       db.groups[id] = {
-        id, name, currency, simplify,
+        id, name, currency, date, simplify,
         members: members.map((m) => ({ id: m.id || newId(8), name: m.name, uid: m.uid || null })),
         memberUids: [USER.uid], inviteCode: newInviteCode(), createdBy: USER.uid, createdAt: t, updatedAt: t,
       };
