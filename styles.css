@@ -67,7 +67,8 @@ input[type=checkbox] { width: 1.15rem; height: 1.15rem; accent-color: var(--acce
 .group-card, .entry, .person { display: flex; align-items: center; gap: .8rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem 1rem; text-decoration: none; color: inherit; width: 100%; font: inherit; text-align: left; cursor: pointer; }
 .person { cursor: default; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: .7rem 0; }
 .group-card:hover, .entry:hover { border-color: var(--accent); }
-.title { font-weight: 600; } .sub { color: var(--muted); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note { font-size: .85rem; color: var(--ink-2); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sub { color: var(--muted); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .right { text-align: right; font-size: .9rem; }
 .avatar { width: 44px; height: 44px; border-radius: 12px; background: var(--gold); color: #1f2a44; display: grid; place-items: center; font-weight: 700; flex: none; }
 .avatar.small { width: 34px; height: 34px; border-radius: 50%; font-size: .8rem; }
